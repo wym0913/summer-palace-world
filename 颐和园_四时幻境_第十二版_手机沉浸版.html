@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>颐和园 · 四时幻境 2.0</title>
+<style>
+:root{--gold:#e8c98b;--glass:rgba(7,17,25,.78);--line:rgba(232,201,139,.32)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#09141c;color:#f4efe5;font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif}
+#scene{position:fixed;inset:0}canvas{display:block}
+#vignette{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 30%,rgba(1,7,12,.34) 100%)}
+.top{position:fixed;z-index:5;left:27px;top:22px;pointer-events:none;text-shadow:0 3px 18px #000}
+.kicker{font-size:9px;letter-spacing:.34em;color:var(--gold)}
+h1{font:500 clamp(25px,3vw,41px)/1.2 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.13em;margin:9px 0 5px}
+.sub{font-size:10px;letter-spacing:.22em;color:#d7d4ca;opacity:.78}
+.panel{position:fixed;z-index:6;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);box-shadow:0 16px 60px #0006;border-radius:14px}
+.controls{right:20px;top:20px;width:292px;padding:15px}
+.panel-title{font-size:9px;letter-spacing:.24em;color:var(--gold);margin:0 0 10px}
+.group-label{font-size:9px;letter-spacing:.14em;color:#c9c3b7;margin:11px 0 6px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:#eee8dc;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 9px;font-size:10px;cursor:pointer;transition:.18s}
+button:hover{border-color:var(--gold);background:rgba(232,201,139,.13)}
+button.active{background:rgba(232,201,139,.2);border-color:var(--gold);color:#ffe4ae}
+label{font-size:10px;color:#d1cbbf;display:flex;justify-content:space-between;margin:12px 0 5px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.hint{position:fixed;z-index:6;left:25px;bottom:22px;max-width:390px;padding:11px 14px;border-radius:11px;background:rgba(7,16,24,.68);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);font-size:10px;line-height:1.8;color:#ded9ce}
+.hint b{color:var(--gold);font-weight:500}
+.crosshair{position:fixed;z-index:4;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);pointer-events:none;opacity:.65}
+.crosshair:before,.crosshair:after{content:"";position:absolute;background:#f4dfb2;box-shadow:0 0 8px #f4dfb2}
+.crosshair:before{width:1px;height:16px;left:7px}.crosshair:after{height:1px;width:16px;top:7px}
+#start{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:linear-gradient(120deg,rgba(3,11,18,.88),rgba(3,11,18,.5))}
+.start-card{width:min(560px,calc(100% - 34px));padding:32px;border:1px solid rgba(232,201,139,.38);border-radius:17px;background:rgba(7,17,25,.82);backdrop-filter:blur(22px);text-align:center;box-shadow:0 25px 100px #0009}
+.start-card .big{font:500 clamp(32px,6vw,57px)/1.2 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.14em;margin:15px 0}
+.start-card p{font-size:11px;line-height:2;color:#d2d0c7;max-width:400px;margin:10px auto 21px}
+.start-card button{padding:12px 25px;font-size:11px;letter-spacing:.12em;background:rgba(232,201,139,.18);border-color:var(--gold)}
+#info{position:fixed;z-index:8;left:50%;bottom:25px;transform:translateX(-50%);width:min(430px,calc(100% - 28px));padding:16px 18px;display:none}
+#info h3{margin:0 0 6px;color:var(--gold);font:500 19px "Songti SC","Noto Serif CJK SC",serif}
+#info p{margin:0;font-size:10px;line-height:1.9;color:#dedbd3}
+#infoClose{position:absolute;right:10px;top:9px}
+#overview{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,calc(100% - 30px));padding:16px;display:none}
+#overview svg{display:block;width:100%;height:auto;border-radius:10px;background:linear-gradient(155deg,#152c35,#263c38)}
+#overview .map-note{font-size:9px;line-height:1.7;color:#c9c3b7;margin:7px 0 0}
+#overview .map-pin{cursor:pointer;outline:none}
+#overview .map-pin circle{fill:#e8c98b;stroke:#fff0c7;stroke-width:1.5;transition:.2s}
+#overview .map-pin:hover circle{r:8;fill:#fff0c7}
+#routeHud{position:fixed;z-index:7;left:25px;top:150px;width:205px;padding:12px 13px;display:none}
+#routeHud .route-step{font-size:10px;line-height:1.8;color:#ded8ca;margin:5px 0;padding-left:8px;border-left:1px solid rgba(232,201,139,.45)}
+#routeHud .route-step.active{color:#ffe1a4;border-left:2px solid var(--gold)}
+#interactPrompt{position:fixed;z-index:8;left:50%;bottom:108px;transform:translateX(-50%);padding:9px 14px;border:1px solid var(--line);border-radius:20px;background:rgba(7,17,25,.82);color:#f3e3c0;font-size:10px;letter-spacing:.08em;display:none;pointer-events:none}
+#photoLabel{position:fixed;z-index:9;left:50%;top:28px;transform:translateX(-50%);font:500 13px "Songti SC",serif;letter-spacing:.25em;color:#f2dfb6;text-shadow:0 2px 15px #000;display:none;pointer-events:none}
+body.photo-mode .top,body.photo-mode .controls,body.photo-mode .hint,body.photo-mode .crosshair,body.photo-mode #tour,body.photo-mode #overview,body.photo-mode #routeHud,body.photo-mode #info,body.photo-mode #interactPrompt{display:none!important}
+body.photo-mode #photoLabel{display:block}
+#tour{position:fixed;z-index:8;right:316px;top:20px;width:220px;padding:13px;display:none}
+#tour button{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 9px}
+#tour .small{font-size:9px;color:#c9c3b7;line-height:1.7;margin-bottom:8px}
+#toast{position:fixed;z-index:11;top:95px;left:50%;transform:translateX(-50%);padding:8px 13px;background:#07131de8;border:1px solid var(--line);border-radius:20px;font-size:10px;opacity:0;transition:.25s;pointer-events:none}
+#mobile{display:none;position:fixed;z-index:7;left:14px;bottom:125px;gap:5px}
+#mobile button{width:48px;height:48px;font-size:17px;background:rgba(7,19,28,.88);touch-action:none;user-select:none;-webkit-user-select:none}
+#mobileActions{display:none;position:fixed;z-index:8;right:16px;bottom:132px;gap:9px;flex-direction:column}
+#mobileActions button{min-width:66px;min-height:48px;border-radius:14px;background:rgba(7,19,28,.9);border:1px solid var(--line);color:#f4e6c9;font-size:11px;touch-action:manipulation}
+#mobileTip{display:none;position:fixed;z-index:7;left:50%;bottom:88px;transform:translateX(-50%);padding:6px 10px;border-radius:12px;background:rgba(5,12,18,.72);color:#f1e5cf;font-size:10px;white-space:nowrap;pointer-events:none}
+#scene,canvas{touch-action:none}
+@media(max-width:700px){
+ body{overscroll-behavior:none}
+ .top{max-width:55vw}
+ .top h1{font-size:19px}
+ .top .kicker{font-size:8px}
+ .top .sub{font-size:8px}
+ .controls{max-height:42vh;overflow-y:auto;overscroll-behavior:contain;bottom:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+ .hint{display:none}
+ #mobile{left:14px;bottom:calc(20px + env(safe-area-inset-bottom));}
+ #mobileActions{display:flex;bottom:calc(22px + env(safe-area-inset-bottom))}
+ #mobileTip{display:block;bottom:calc(82px + env(safe-area-inset-bottom))}
+ #mobileActions{max-height:58vh;overflow:auto}
+ body.immersive .top,body.immersive .controls,body.immersive .hint,body.immersive #tour,body.immersive #overview,body.immersive #info{display:none!important}
+ body.immersive #mobileTip{opacity:.45}
+ button{min-height:34px}
+}
+@media(max-width:700px){#overview{padding:10px}#tour{right:10px;top:12px;width:205px}.top{left:14px;top:13px}.controls{right:10px;top:auto;bottom:14px;width:215px;padding:11px}.hint{left:10px;bottom:14px;max-width:calc(100% - 235px);font-size:9px}.panel-title{margin-bottom:7px}.group-label{margin:7px 0 5px}button{padding:6px 7px;font-size:9px}.row{gap:4px}#mobile{display:grid;grid-template-columns:repeat(3,42px)}#mobile button:nth-child(1){grid-column:2}#mobile button:nth-child(2){grid-column:1;grid-row:2}#mobile button:nth-child(3){grid-column:2;grid-row:2}#mobile button:nth-child(4){grid-column:3;grid-row:2}}
+</style>
+</head>
+<body>
+<div id="scene"></div><div id="vignette"></div>
+<div class="top"><div class="kicker">THE IMPERIAL GARDEN · REALTIME WORLD</div><h1>颐和园 · 四时幻境</h1><div class="sub">A LIVING WORLD TO EXPLORE / VERSION 2.0</div></div>
+<div class="panel controls">
+ <div class="panel-title">WORLD CONTROL / 世界控制</div>
+ <div class="group-label">季节 SEASON</div>
+ <div class="row" id="seasons"><button data-season="spring">春 · SPRING</button><button class="active" data-season="summer">夏 · SUMMER</button><button data-season="autumn">秋 · AUTUMN</button><button data-season="winter">冬 · WINTER</button></div>
+ <div class="group-label">天气 WEATHER</div>
+ <div class="row" id="weather"><button class="active" data-weather="clear">晴</button><button data-weather="mist">薄雾</button><button data-weather="rain">雨</button><button data-weather="snow">雪</button></div>
+ <label><span>时间 · TIME OF DAY</span><span id="timeLabel">17:30</span></label><input id="time" type="range" min="5" max="22" step=".25" value="17.5"/>
+ <div class="row" style="margin-top:12px"><button id="home">返回观景点</button><button id="walk">进入漫游</button><button id="map">地标导览</button><button id="overviewBtn">场景总览</button><button id="viewMode">第三人称</button><button id="photoMode">摄影模式</button></div>
+</div>
+<div class="crosshair"></div><div id="interactPrompt">按 E 进入建筑</div><div id="photoLabel">颐和园 · 四时幻境</div>
+<div class="hint"><b>探索方式</b><br>点击「进入漫游」后：W A S D 移动 · Shift 奔跑 · 鼠标控制视角 · ESC 释放鼠标<br>点击金色地标光环查看介绍；地标导览可选择景点或开始推荐路线；按 N 前往下一站。</div>
+<div id="mobile"><button data-key="KeyW" aria-label="前进">↑</button><button data-key="KeyA" aria-label="左移">←</button><button data-key="KeyS" aria-label="后退">↓</button><button data-key="KeyD" aria-label="右移">→</button></div>
+<div id="mobileActions"><button id="mobileInteract">交互 / 进出</button><button id="mobileRun">奔跑</button><button id="mobileView">切换视角</button><button id="mobileFullscreen">沉浸全屏</button><button id="mobileHome">返回起点</button></div>
+<div id="mobileTip">左侧移动 · 单指转视角 · 双指缩放第三人称镜头</div>
+<div class="panel" id="info"><button id="infoClose">关闭 ×</button><h3 id="infoTitle"></h3><p id="infoText"></p></div>
+<div class="panel" id="tour"><div class="panel-title">SCENIC ROUTE / 景点导览</div><div class="small">选择景点，镜头将平滑移动至推荐观景位置。</div><div id="tourItems"></div><button id="startRoute" style="width:100%;margin-top:7px">开始推荐游览路线</button></div>
+<div class="panel" id="overview">
+ <div class="row" style="justify-content:space-between;align-items:center"><div class="panel-title">GARDEN OVERVIEW / 场景总览</div><button id="closeOverview">关闭 ×</button></div>
+ <svg viewBox="0 0 440 270" role="img" aria-label="颐和园场景示意导览图">
+  <path d="M18 92 Q75 45 142 72 Q220 25 290 65 Q380 70 420 130 L402 230 Q315 250 240 218 Q130 245 40 205Z" fill="#526b49" opacity=".78"/>
+  <path d="M94 114 Q165 78 255 105 Q347 119 374 165 Q328 213 242 196 Q154 210 94 174Z" fill="#477d91" stroke="#9db6ad" stroke-width="3"/>
+  <path d="M120 137 Q190 117 270 139 Q320 150 347 166" fill="none" stroke="#d9c99f" stroke-width="4" opacity=".7"/>
+  <path d="M60 186 Q115 161 175 176 Q232 190 278 177" fill="none" stroke="#d0b987" stroke-width="5" stroke-linecap="round"/>
+  <path d="M110 70 Q175 53 242 72" fill="none" stroke="#a8b49a" stroke-width="13" stroke-linecap="round"/>
+  <text x="18" y="24" fill="#e8d7b1" font-size="12" letter-spacing="3">北 · 万寿山</text>
+  <text x="205" y="151" fill="#e3e9df" font-size="12">昆明湖</text>
+  <text x="24" y="249" fill="#d8caa8" font-size="10">南 · 长廊与宫殿区域</text>
+  <g class="map-pin" data-map="3" tabindex="0"><circle cx="175" cy="62" r="6"/><text x="187" y="66" fill="#fff0cf" font-size="10">佛香阁</text></g>
+  <g class="map-pin" data-map="5" tabindex="0"><circle cx="93" cy="190" r="6"/><text x="104" y="194" fill="#fff0cf" font-size="10">殿内空间</text></g>
+  <g class="map-pin" data-map="2" tabindex="0"><circle cx="210" cy="183" r="6"/><text x="220" y="187" fill="#fff0cf" font-size="10">长廊</text></g>
+  <g class="map-pin" data-map="4" tabindex="0"><circle cx="115" cy="143" r="6"/><text x="78" y="132" fill="#fff0cf" font-size="10">西堤</text></g>
+  <g class="map-pin" data-map="0" tabindex="0"><circle cx="283" cy="142" r="6"/><text x="293" y="139" fill="#fff0cf" font-size="10">湖心亭</text></g>
+  <g class="map-pin" data-map="1" tabindex="0"><circle cx="352" cy="169" r="6"/><text x="356" y="185" fill="#fff0cf" font-size="10">十七孔桥</text></g>
+ </svg>
+ <div class="map-note">这是当前交互原型的场景示意图，用于定位和跳转，不是测绘比例图。点击标记可飞往对应景点。</div>
+</div>
+<div class="panel" id="routeHud"><div class="panel-title">GARDEN WALK / 园林游线</div><div id="routeSteps"></div><button id="stopRoute">结束导览</button></div>
+<div id="toast"></div>
+<div id="start"><div class="start-card"><div class="kicker">A DIGITAL GARDEN EXPERIENCE · 02</div><div class="big">步入颐和</div><div style="font-size:9px;letter-spacing:.3em;color:#d9c18f">四时流转 · 一园入梦</div><p>第二版强化了园林空间层次、建筑轮廓、湖面动态、地标导览与移动体验。穿过长廊，走向昆明湖，在四时光影中自由探索。</p><button id="enter">进入数字园林</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const host=document.getElementById('scene');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91aeb8);scene.fog=new THREE.FogExp2(0x91aeb8,.0068);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,900);camera.position.set(-1.5,2.25,24);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia("(max-width: 700px)").matches?1.25:1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xdcebf1,0x354234,1.55);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffdfb1,3.2);sun.position.set(-45,75,32);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:240});sun.shadow.bias=-.00018;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x8dbbd7,.55);fill.position.set(45,25,-55);scene.add(fill);
+const mat=(c,r=.82,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const M={soil:mat(0x526b49),grass:mat(0x71815b),stone:mat(0xa6a08e),pale:mat(0xe0d0ad),red:mat(0x873e2b),red2:mat(0x5f2b22),roof:mat(0x263f3d,.72),roof2:mat(0x40534a,.7),gold:mat(0xc6a05c,.4,.38),wood:mat(0x68432d),leaf:mat(0x31583e),water:mat(0x315d70,.17,.25),snow:mat(0xe1e7e6)};
+function addMesh(parent,geo,material,x=0,y=0,z=0){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function box(parent,x,y,z,w,h,d,m){return addMesh(parent,new THREE.BoxGeometry(w,h,d),m,x,y,z)}
+function cyl(parent,x,y,z,rt,rb,h,m,n=12){return addMesh(parent,new THREE.CylinderGeometry(rt,rb,h,n),m,x,y,z)}
+
+// Procedural glazed-tile texture: subtle horizontal courses and individual tile seams.
+const tileCanvas=document.createElement('canvas');tileCanvas.width=256;tileCanvas.height=256;
+const tileCtx=tileCanvas.getContext('2d');
+tileCtx.fillStyle='#263f3d';tileCtx.fillRect(0,0,256,256);
+for(let row=0;row<12;row++){
+ const y=row*22;
+ tileCtx.strokeStyle=row%2?'#526b61':'#70847a';tileCtx.lineWidth=1.4;
+ tileCtx.beginPath();tileCtx.moveTo(0,y+20);tileCtx.lineTo(256,y+20);tileCtx.stroke();
+ for(let col=-1;col<9;col++){
+  const x=col*32+(row%2)*16;
+  tileCtx.strokeStyle='rgba(190,190,155,.24)';tileCtx.beginPath();
+  tileCtx.moveTo(x,y+2);tileCtx.lineTo(x,y+20);tileCtx.stroke();
+  tileCtx.strokeStyle='rgba(8,24,25,.28)';tileCtx.beginPath();
+  tileCtx.moveTo(x+2,y+3);tileCtx.lineTo(x+30,y+3);tileCtx.stroke();
+ }
+}
+const tileTexture=new THREE.CanvasTexture(tileCanvas);tileTexture.colorSpace=THREE.SRGBColorSpace;tileTexture.wrapS=tileTexture.wrapT=THREE.RepeatWrapping;tileTexture.repeat.set(2,2);
+const glazedTileMat=new THREE.MeshStandardMaterial({color:0xffffff,map:tileTexture,roughness:.48,metalness:.12});
+
+function roof(parent,x,y,z,w,d,m=M.roof){
+ const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+ const shape=new THREE.Shape();shape.moveTo(-w/2,0);shape.lineTo(0,.82);shape.lineTo(w/2,0);shape.lineTo(w/2,-.12);shape.lineTo(0,.62);shape.lineTo(-w/2,-.12);shape.closePath();
+ const geo=new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false});geo.translate(0,0,-d/2);addMesh(g,geo,m===M.roof?glazedTileMat:m);
+ // Raised ridge beam and end caps.
+ box(g,0,.43,0,w*.86,.19,.22,M.red2);
+ for(const side of [-1,1]){
+  const e=box(g,side*w*.49,.035,0,.18,.22,d*1.03,M.red);e.rotation.z=side*.08;
+  for(const z0 of [-d*.48,d*.48]){
+   const fin=cyl(g,side*w*.49,.2,z0,.07,.11,.42,M.gold,8);fin.rotation.z=side*.22;
+  }
+ }
+ // Fine parallel tile ribs follow the pitched roof surface.
+ const ribs=Math.max(5,Math.floor(w/1.15));
+ for(let i=0;i<=ribs;i++){
+  const xx=-w*.46+i*(w*.92/ribs);
+  const ridgeY=.78*(1-Math.abs(xx)/(w/2))+.035;
+  const rib=box(g,xx,ridgeY,0,.035,.045,d*.94,M.roof2);
+ }
+ // Ridge-end ornamental beads.
+ for(const side of [-1,1]){
+  for(let i=0;i<3;i++)cyl(g,side*(w*.42+i*.12),.43,0,.075,.075,.12,M.gold,8);
+ }
+ return g
+}
+function pavilion(x,z,s=1,rotation=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);const w=6*s,d=5*s;
+ box(g,0,.22,0,w+.9*s,.42,d+.9*s,M.stone);
+ for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]){cyl(g,a*w*.4,.45,b*d*.4,.15*s,.18*s,3.05*s,M.red,10);cyl(g,a*w*.4,1.98*s,b*d*.4,.18*s,.18*s,.12*s,M.gold,10)}
+ box(g,0,2.02*s,0,w*.94,.25*s,d*.94,M.pale);
+ // Painted lintel band and bracket clusters under the eaves.
+ box(g,0,1.91*s,0,w*.91,.09*s,d*.91,M.red2);
+ for(const xx of [-1,0,1])for(const zz of [-1,1]){
+  const bx=xx*w*.29,bz=zz*d*.29;
+  box(g,bx,2.18*s,bz,.62*s,.12*s,.22*s,M.gold);
+  box(g,bx,2.29*s,bz,.18*s,.24*s,.18*s,M.red);
+ }
+ roof(g,0,2.32*s,0,w*1.2,d*1.2);
+ for(let i=-1;i<=1;i++){box(g,i*w*.27,1.12*s,-d*.47,.06,.95*s,.07,M.gold);box(g,i*w*.27,1.12*s,d*.47,.06,.95*s,.07,M.gold)}
+ // Decorative lattice panels and balustrade details on all four sides.
+ for(const side of [-1,1])for(let i=-2;i<=2;i++){
+  box(g,i*w*.15,1.2*s,side*d*.47,.42*s,.78*s,.055*s,M.red2);
+  box(g,i*w*.15,1.2*s,side*d*.47,.32*s,.66*s,.035*s,M.pale);
+  for(let k=-1;k<=1;k++)box(g,i*w*.15+k*.1*s,1.2*s,side*d*.49,.025*s,.62*s,.025*s,M.gold);
+ }
+ return g}
+const leafMeshes=[];
+function tree(x,z,s=1,kind='broad'){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);cyl(g,0,.95*s,0,.14*s,.22*s,1.9*s,M.wood,8);
+ const c=kind==='willow'?4:5;
+ for(let i=0;i<c;i++){const radius=(kind==='willow'?1.05:1.0)*s;const geom=kind==='willow'?new THREE.SphereGeometry(radius,12,10):new THREE.IcosahedronGeometry(radius,1);const crown=addMesh(g,geom,mat(0x31583e),((i%2)-.5)*.42*s,(1.75+i*.32)*s,((i%3)-1)*.28*s);crown.scale.set(1,.83,1);leafMeshes.push(crown)}
+ if(kind==='willow'){for(let j=0;j<7;j++){const strand=addMesh(g,new THREE.CylinderGeometry(.018*s,.035*s,1.8*s,5),mat(0x597449),((j%3)-1)*.22*s,1.05*s,((j%2)-.5)*.5*s);strand.rotation.z=(j-3)*.09}}
+ return g}
+function archSide(parent,zOffset){const sh=new THREE.Shape();sh.moveTo(-5,0);sh.lineTo(-5,1.0);sh.quadraticCurveTo(0,3.1,5,1.0);sh.lineTo(5,0);sh.closePath();const hole=new THREE.Path();hole.moveTo(-3.6,.15);hole.lineTo(-3.6,.9);hole.quadraticCurveTo(0,2.45,3.6,.9);hole.lineTo(3.6,.15);hole.closePath();sh.holes.push(hole);const geo=new THREE.ExtrudeGeometry(sh,{depth:.32,bevelEnabled:false});const mesh=addMesh(parent,geo,M.stone,0,.18,zOffset);return mesh}
+function bridge(){const g=new THREE.Group();g.position.set(12,0,-16);scene.add(g);
+ box(g,0,2.1,0,52,.5,5.1,M.stone);
+ for(let i=0;i<8;i++){const x=-22+i*6.28;const a=archSide(g,x);a.position.set(x,0,-2.35);const b=archSide(g,x);b.position.set(x,0,2.03)}
+ // Continuous parapet rails and regularly spaced carved balusters.
+ box(g,0,2.72,-2.42,51,.22,.28,M.pale);box(g,0,2.72,2.42,51,.22,.28,M.pale);
+ for(let i=0;i<=34;i++){
+  const x=-24+i*1.42;
+  box(g,x,2.68,-2.42,.16,.48,.18,M.stone);box(g,x,2.68,2.42,.16,.48,.18,M.stone);
+  if(i%2===0){const cap1=addMesh(g,new THREE.SphereGeometry(.13,8,8),M.pale,x,3.02,-2.42);const cap2=addMesh(g,new THREE.SphereGeometry(.13,8,8),M.pale,x,3.02,2.42)}
+ }
+ for(let i=0;i<17;i++){const x=-24+i*3;box(g,x,2.52,-2.38,1.1,.12,.18,M.pale);box(g,x,2.52,2.38,1.1,.12,.18,M.pale)}
+
+ // Carved medallions on selected balustrade posts.
+ for(let i=0;i<9;i++){
+  const x=-22+i*5.5;
+  const med1=addMesh(g,new THREE.CylinderGeometry(.18,.18,.07,16),M.gold,x,2.9,-2.54);med1.rotation.x=Math.PI/2;
+  const med2=addMesh(g,new THREE.CylinderGeometry(.18,.18,.07,16),M.gold,x,2.9,2.54);med2.rotation.x=Math.PI/2;
+ }
+ // Subtle stone piers visible beneath the bridge deck.
+ for(let i=0;i<7;i++){
+  const x=-21+i*7;
+  box(g,x,.95,-1.8,1.25,2.0,.7,M.stone);
+  box(g,x,.95,1.8,1.25,2.0,.7,M.stone);
+ }
+
+ return g}
+function corridor(){const g=new THREE.Group();scene.add(g);const n=24,step=1.75;
+ for(let i=0;i<n;i++){const z=19-i*step;for(const x of [-8.2,-4.3]){box(g,x,1.55,z,.2,3.1,.2,M.red);box(g,x,3.1,z,.42,.16,.35,M.gold)}box(g,-6.25,3.2,z,4.15,.18,.24,M.red);box(g,-6.25,.5,z,4.2,.18,.28,M.pale);
+ if(i%2===0){box(g,-6.25,2.1,z,3.65,.12,.07,M.gold);}
+ // Colored cross-beams and small painted ceiling panels.
+ box(g,-6.25,3.28,z,4.1,.12,.2,M.red2);
+ if(i%2===0){
+  box(g,-6.25,2.82,z,3.4,.055,.06,M.gold);
+  for(let j=-3;j<=3;j++)box(g,-6.25+j*.42,2.82,z,.025,.24,.035,M.red);
+ }}
+ // tiled corridor roof and raised eaves
+ box(g,-6.25,3.48,-1.15,4.65,.24,42.5,M.roof);
+ box(g,-6.25,3.63,-1.15,4.85,.12,42.8,M.red2);
+ for(const x of [-8.58,-3.92]){box(g,x,3.47,-1.15,.18,.24,42.7,M.red)}
+
+ // Repeated glazed-tile seams and painted end bays along the covered walkway.
+ for(let i=0;i<=42;i++){
+  const z=-22+i*1.0;
+  box(g,-6.25,3.61,z,4.62,.035,.035,M.roof2);
+ }
+ for(let i=0;i<12;i++){
+  const z=17-i*3.4;
+  box(g,-6.25,2.72,z,3.25,.045,.045,M.gold);
+  // Repeating small ceiling coffers with a restrained blue-green-red palette.
+  box(g,-6.25,2.99,z,2.95,.035,.62,mat(0x345a58));
+  box(g,-6.25,3.015,z,2.72,.025,.42,mat(0x9b6845));
+  for(let j=-3;j<=3;j++){
+   box(g,-6.25+j*.46,2.92,z,.025,.28,.025,M.red2);
+   if(Math.abs(j)%2===0)box(g,-6.25+j*.38,3.04,z,.16,.025,.16,M.gold);
+  }
+ }
+
+ for(let i=0;i<13;i++){const z=17-i*3.4;const lamp=new THREE.Group();lamp.position.set(-6.25,2.45,z);scene.add(lamp);const body=addMesh(lamp,new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffc46d}));body.scale.set(.8,1.25,.8);const pl=new THREE.PointLight(0xffa64d,.0,5);lamp.add(pl);lanternLights.push(pl)}
+ return g}
+const lanternLights=[];
+const terrain=addMesh(scene,new THREE.PlaneGeometry(260,260),M.soil,0,-.28,0);terrain.rotation.x=-Math.PI/2;
+const grassPatches=[];for(let i=0;i<28;i++){const x=(Math.random()-.5)*130,z=(Math.random()-.5)*115;if(z<-5&&z>-58&&x>-30&&x<45)continue;const patch=addMesh(scene,new THREE.CircleGeometry(3+Math.random()*5,16),M.grass,x,-.265,z);patch.rotation.x=-Math.PI/2;grassPatches.push(patch)}
+// Lake: subdivided surface with gentle animated waves.
+const waterGeo=new THREE.PlaneGeometry(155,100,90,65);waterGeo.rotateX(-Math.PI/2);const lake=addMesh(scene,waterGeo,M.water,11,.03,-31);
+const lakeBase=waterGeo.attributes.position.array.slice();
+// Real-time cube environment reflection (captured intermittently to keep the prototype lightweight).
+const lakeEnvTarget=new THREE.WebGLCubeRenderTarget(128,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+const lakeEnvCamera=new THREE.CubeCamera(.1,500,lakeEnvTarget);lakeEnvCamera.position.set(11,2.2,-31);scene.add(lakeEnvCamera);
+M.water.envMap=lakeEnvTarget.texture;M.water.envMapIntensity=1.35;M.water.roughness=.12;M.water.metalness=.32;M.water.clearcoat=.9;M.water.clearcoatRoughness=.12;M.water.needsUpdate=true;
+const shoreMat=mat(0x8e9a84);for(let i=0;i<4;i++){const bank=addMesh(scene,new THREE.TorusGeometry(1,.015,8,120),shoreMat,11,.04,-31);bank.scale.set(80-i*1.8,52-i*1.8,1);bank.rotation.x=Math.PI/2;bank.material=shoreMat}
+const island=addMesh(scene,new THREE.CylinderGeometry(10,13,1.4,48),M.soil,9,.55,-29);pavilion(9,-29,1.02,.2);pavilion(-19,-39,.72,-.3);pavilion(31,-45,.66,.1);
+ // Stone terrace steps and carved corner posts around the island pavilion.
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,px=9+Math.cos(a)*7.2,pz=-29+Math.sin(a)*7.2;
+  cyl(scene,px,.48,pz,.18,.22,.85,M.stone,8);
+  addMesh(scene,new THREE.SphereGeometry(.16,8,8),M.gold,px,.98,pz);
+ }
+corridor();bridge();
+// Garden trees: curated shoreline clusters + varied background groves.
+for(let i=0;i<72;i++){let x=(Math.random()-.5)*125,z=(Math.random()-.5)*120;if(x>-12&&x<2&&z>-25&&z<23)continue;if(x>-28&&x<43&&z<-3&&z>-58)continue;tree(x,z,.65+Math.random()*.8,Math.random()<.28?'willow':'broad')}
+for(let i=0;i<16;i++){const x=-43+i*5.5;tree(x,-7+Math.sin(i*.7)*2,1.05,'willow')}
+// Longevity Hill and a multi-eaved silhouette pagoda / tower.
+const hill=addMesh(scene,new THREE.SphereGeometry(1,48,32),mat(0x526b4d),-26,8,-68);hill.scale.set(34,15,22);
+function pagoda(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ // Raised stone terrace and broad stair approach.
+ addMesh(g,new THREE.CylinderGeometry(8.8,9.8,1.35,8),M.stone,0,1.0,0).rotation.y=Math.PI/8;
+ addMesh(g,new THREE.CylinderGeometry(7.9,8.8,.35,8),M.pale,0,1.82,0).rotation.y=Math.PI/8;
+ for(let i=0;i<8;i++){const a=i*Math.PI/4+Math.PI/8;const x0=Math.cos(a)*8.25,z0=Math.sin(a)*8.25;cyl(g,x0,2.35,z0,.12,.14,.95,M.stone,8)}
+ // Octagonal central body, columns, windows and stacked eaves.
+ for(let level=0;level<3;level++){
+  const y=3.0+level*4.0,r=4.7-level*.55;
+  const body=addMesh(g,new THREE.CylinderGeometry(r*.88,r,2.45,8),M.pale,0,y+1.15,0);body.rotation.y=Math.PI/8;
+  for(let k=0;k<8;k++){
+   const a=k*Math.PI/4+Math.PI/8,px=Math.cos(a)*(r*.9),pz=Math.sin(a)*(r*.9);
+   cyl(g,px,y+1.15,pz,.13,.15,2.25,M.red,8);
+   const win=box(g,px,y+1.15,pz,.52,1.28,.09,M.red2);
+   box(g,px,y+1.15,pz+Math.sign(pz)*.055,.36,.98,.035,M.pale);
+   box(g,px,y+1.15,pz+Math.sign(pz)*.08,.035,1.0,.025,M.gold);
+   box(g,px,y+1.15,pz+Math.sign(pz)*.08,.34,.035,.025,M.gold);
+  }
+  const eave=addMesh(g,new THREE.CylinderGeometry(r*1.28,r*1.48,.42,8),glazedTileMat,0,y+2.55,0);eave.rotation.y=Math.PI/8;
+  // Compact bracket blocks under each octagonal eave.
+  for(let k=0;k<8;k++){
+   const a=k*Math.PI/4+Math.PI/8,px=Math.cos(a)*r*1.04,pz=Math.sin(a)*r*1.04;
+   box(g,px,y+2.28,pz,.48,.16,.38,M.red2);
+   box(g,px,y+2.40,pz,.26,.12,.46,M.gold);
+  }
+  const cap=addMesh(g,new THREE.ConeGeometry(r*1.48,1.25,8),M.roof2,0,y+3.28,0);cap.rotation.y=Math.PI/8;
+  for(let k=0;k<8;k++){const a=k*Math.PI/4+Math.PI/8;const fin=cyl(g,Math.cos(a)*r*1.42,y+2.82,Math.sin(a)*r*1.42,.07,.1,.42,M.gold,6);fin.rotation.z=Math.cos(a)*-.2;fin.rotation.x=Math.sin(a)*.2}
+ }
+ cyl(g,0,15.5,0,.12,.2,2.3,M.gold,8);
+ // Stone stairs descending toward the lake-facing side.
+ for(let i=0;i<10;i++){const step=box(g,0,.15+i*.14,9+i*.68,5.8-i*.32,.28,.72,M.stone)}
+ return g
+}
+pagoda(-26,-68);
+for(let i=0;i<10;i++){const mountain=addMesh(scene,new THREE.ConeGeometry(19+Math.random()*17,20+Math.random()*20,5),mat(0x667e7a),-100+i*22,4,-115-Math.random()*14);mountain.rotation.y=Math.random()}
+
+// Detailed palace hall on the lower slope: vermilion walls, lattice windows and layered roof.
+const hallDoorLeaves=[];
+function imperialHall(x,z,scale=1){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);scene.add(g);
+ box(g,0,.28,0,16,.55,10,M.stone);
+ // Back and side walls; the front is split to leave a central entrance.
+ box(g,0,2.0,-3.62,13.5,3.0,.36,M.red);
+ box(g,-6.57,2.0,0,.36,3.0,7.6,M.red);
+ box(g,6.57,2.0,0,.36,3.0,7.6,M.red);
+ box(g,-4.35,2.0,3.62,4.8,3.0,.36,M.red);
+ box(g,4.35,2.0,3.62,4.8,3.0,.36,M.red);
+ box(g,0,3.35,3.62,3.9,.3,.36,M.red2);
+ // Two vermilion door leaves, hinged outward and animated when entering/leaving.
+ for(const side of [-1,1]){
+  const hinge=new THREE.Group();hinge.position.set(side*1.72,0,3.62);g.add(hinge);
+  const leaf=box(hinge,-side*.82,1.45,0,1.64,2.65,.18,M.red2);
+  box(hinge,-side*.82,2.55,.105,1.35,.12,.035,M.gold);
+  box(hinge,-side*.82,.38,.105,1.35,.12,.035,M.gold);
+  for(let k=0;k<5;k++)box(hinge,-side*(.28+k*.27),1.45,.105,.035,2.05,.035,M.gold);
+  hallDoorLeaves.push({hinge,side});
+ }
+ box(g,3.42,2.0,0,.12,2.6,7.65,M.gold);box(g,-3.42,2.0,0,.12,2.6,7.65,M.gold);
+ for(const side of [-1,1])for(let i=0;i<5;i++){
+  const zz=-3+i*1.5;box(g,side*6.82,2.0,zz,.08,1.65,.82,M.pale);
+  box(g,side*6.76,2.0,zz,.1,1.45,.62,M.red2);
+  for(let k=-2;k<=2;k++)box(g,side*6.69,2.0,zz+k*.105,.05,1.35,.025,M.gold);
+ }
+ box(g,0,3.55,0,14.8,.32,8.9,M.red2);
+ roof(g,0,3.78,0,16.8,10.4,M.roof);
+ // Hall fascia, bracket blocks and painted gable details.
+ box(g,0,3.58,0,15.0,.18,9.0,M.red);
+ for(let side of [-1,1])for(let i=0;i<9;i++){
+  const xx=-6.4+i*1.6;
+  box(g,xx,3.38,side*4.28,.78,.16,.18,M.gold);
+  box(g,xx,3.22,side*4.28,.18,.22,.18,M.red2);
+ }
+ for(let i=0;i<7;i++){
+  const xx=-5.4+i*1.8;
+  box(g,xx,3.35,-4.42,.045,.24,.045,M.gold);
+ }
+ // Ridge ornaments and corner finials.
+ for(const xx of [-7.6,7.6])for(const zz of [-4.8,4.8]){
+  const fin=cyl(g,xx,4.1,zz,.08,.12,.65,M.gold,8);fin.rotation.z=xx*.015;
+ }
+ for(let i=0;i<7;i++){const x0=-5.5+i*1.83;if(Math.abs(x0)>2.0)box(g,x0,1.1,3.86,.13,1.55,.12,M.gold)}
+ const plaque=box(g,0,3.02,3.86,2.35,.42,.12,M.gold);
+ box(g,0,3.02,3.94,2.05,.25,.035,M.red2);
+ return g
+}
+imperialHall(-24,-48,.8);
+
+// Paiyun-style ceremonial precinct: three linked courts on stepped terraces.
+// This is a stylized procedural interpretation, not a surveyed reconstruction.
+function palaceWing(x,z,scale=1,rotation=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotation;g.scale.setScalar(scale);scene.add(g);
+ box(g,0,.34,0,12,.62,8.4,M.stone);
+ box(g,0,.72,0,10.8,.18,7.2,M.pale);
+ // Enclosed side and rear walls, open front colonnade.
+ box(g,0,2.0,-3.35,10.3,2.5,.28,M.red);
+ for(const xx of [-4.9,4.9])box(g,xx,2.0,0,.28,2.5,6.8,M.red);
+ for(let i=-3;i<=3;i++){
+  const xx=i*1.38;
+  cyl(g,xx,1.95,3.15,.13,.16,2.45,M.red,10);
+  cyl(g,xx,3.18,3.15,.19,.2,.12,M.gold,10);
+  box(g,xx,2.02,3.3,.72,1.05,.07,M.red2);
+  box(g,xx,2.02,3.35,.52,.84,.035,M.pale);
+  for(let k=-2;k<=2;k++)box(g,xx+k*.095,2.02,3.38,.025,.78,.02,M.gold);
+ }
+ box(g,0,3.28,0,11.5,.28,8.6,M.red2);
+ roof(g,0,3.48,0,13.2,9.8,M.roof);
+ // Raised stair flight and stone side rails.
+ for(let i=0;i<6;i++)box(g,0,.14+i*.12,4.2+i*.38,5.2-i*.35,.22,.42,M.stone);
+ for(const side of [-1,1]){
+  box(g,side*3.1,.72,5.0,.18,.8,2.4,M.pale);
+  for(let i=0;i<4;i++)cyl(g,side*3.1,.95,4.2+i*.52,.12,.14,.46,M.stone,8);
+ }
+ return g;
+}
+const paiyunLower=palaceWing(-38,-43,.72,-.08);
+const paiyunMiddle=palaceWing(-38,-54,.86,.04);
+const paiyunUpper=palaceWing(-38,-65,.68,-.02);
+// Courtyard retaining walls and connecting stair axis.
+for(let level=0;level<3;level++){
+ const z=-39-level*11;
+ box(scene,-38,.42,z-4.9,15,.8,.5,M.stone);
+ box(scene,-38,.42,z+4.9,15,.8,.5,M.stone);
+}
+for(let i=0;i<12;i++){
+ box(scene,-38,.12+i*.17,-48-i*.68,3.8,.22,.52,M.pale);
+}
+
+// Interior visitable room: a ceremonial hall with pillars, lattice screens, altar and furnishings.
+const interiorGroup=new THREE.Group();interiorGroup.position.set(-24,0,-48);scene.add(interiorGroup);
+box(interiorGroup,0,.68,0,11.8,.16,6.2,M.pale);
+for(const x of [-5.4,5.4])for(const z of [-2.65,2.65]){
+ cyl(interiorGroup,x,2.0,z,.18,.22,2.55,M.red,12);
+ cyl(interiorGroup,x,3.28,z,.27,.27,.18,M.gold,12);
+}
+for(let i=-3;i<=3;i++){
+ const x=i*1.45;
+ box(interiorGroup,x,2.0,-3.0,.08,2.25,.08,M.gold);
+ box(interiorGroup,x,2.0,3.0,.08,2.25,.08,M.gold);
+}
+box(interiorGroup,0,1.15,-2.85,8.8,.08,.08,M.gold);
+box(interiorGroup,0,1.15,2.85,8.8,.08,.08,M.gold);
+// Central ceremonial altar and decorative screen.
+box(interiorGroup,0,1.0,-1.55,3.4,.65,.8,M.wood);
+box(interiorGroup,0,1.55,-1.55,3.7,.16,1.0,M.gold);
+for(let i=-4;i<=4;i++){
+ box(interiorGroup,i*.42,2.0,-2.15,.06,1.8,.07,M.gold);
+ box(interiorGroup,i*.42,2.0,-2.15,.32,.06,.07,M.gold);
+}
+for(const x of [-3.6,3.6]){
+ const vase=cyl(interiorGroup,x,1.15,.5,.28,.34,.9,M.gold,12);
+ const neck=cyl(interiorGroup,x,1.72,.5,.13,.18,.28,M.gold,12);
+}
+const interiorLamp=new THREE.PointLight(0xffc77a,1.4,18);interiorLamp.position.set(0,3.1,0);interiorGroup.add(interiorLamp);
+interiorGroup.visible=false;
+const interiorPortal={outside:new THREE.Vector3(-24,2,-42.8),inside:new THREE.Vector3(-24,2,-48),exit:new THREE.Vector3(-24,2,-42.8)};
+let insideBuilding=false;
+
+
+// Formal approach garden leading toward the palace courts.
+for(let i=0;i<7;i++){
+ const z=-34-i*4.2;
+ for(const side of [-1,1]){
+  const x=-38+side*(9.5+(i%2)*.8);
+  const shrub=addMesh(scene,new THREE.IcosahedronGeometry(1.0,1),mat(0x35543d),x,.9,z);
+  shrub.scale.set(1.2,.8,1.0);
+  const base=box(scene,x,.18,z,2.2,.28,1.8,M.stone);
+  if(i%2===0){
+   const lantern=new THREE.Group();lantern.position.set(x+side*2.2,0,z);scene.add(lantern);
+   box(lantern,0,.55,0,.42,.95,.42,M.stone);
+   box(lantern,0,1.12,0,.72,.16,.72,M.pale);
+   roof(lantern,0,1.24,0,.85,.85,M.stone);
+   const glow=addMesh(lantern,new THREE.SphereGeometry(.11,8,8),new THREE.MeshBasicMaterial({color:0xffd28b}),0,.96,0);
+  }
+ }
+}
+
+// Low stone balustrades along the water promenade.
+for(let i=0;i<22;i++){
+ const x=-8+i*1.9;box(scene,x,.65,-5,.13,.8,.15,M.stone);
+ if(i<21)box(scene,x+.95,.9,-5,.13,.12,.15,M.pale);
+}
+for(let i=0;i<12;i++){
+ const z=-10-i*2.4;box(scene,39,.62,z,.14,.75,.14,M.stone);
+ if(i<11)box(scene,39,.93,z-1.2,.14,.12,.14,M.pale);
+}
+// Decorative stone moon gate beside the garden path.
+const moonGate=new THREE.Group();moonGate.position.set(3,0,11);scene.add(moonGate);
+const gateRing=addMesh(moonGate,new THREE.TorusGeometry(2.1,.28,12,48),M.pale,0,2.25,0);gateRing.scale.y=1.12;
+box(moonGate,-2.1,1.1,0,.55,2.2,.65,M.stone);box(moonGate,2.1,1.1,0,.55,2.2,.65,M.stone);
+
+
+// Procedural cloud banks: layered translucent volumes drift slowly across the sky.
+const cloudGroups=[];
+const cloudMat=new THREE.MeshLambertMaterial({color:0xf2eee5,transparent:true,opacity:.56,depthWrite:false});
+for(let i=0;i<12;i++){
+ const cg=new THREE.Group();cg.position.set(-105+Math.random()*210,27+Math.random()*24,-105+Math.random()*80);scene.add(cg);
+ for(let j=0;j<5;j++){const puff=addMesh(cg,new THREE.SphereGeometry(2.4+Math.random()*2.8,12,10),cloudMat,(j-2)*2.7,(Math.random()-.5)*1.2,(Math.random()-.5)*2.2);puff.scale.y=.42}
+ cloudGroups.push(cg);
+}
+// Small distant bird silhouettes in loose V-shaped flocks.
+const birdFlocks=[];
+const birdMat=new THREE.MeshBasicMaterial({color:0x27363a,side:THREE.DoubleSide});
+for(let f=0;f<3;f++){
+ const flock=new THREE.Group();flock.position.set(-35+f*32,18+f*3,-48-f*15);scene.add(flock);
+ for(let i=0;i<7;i++){
+  const wing=new THREE.BufferGeometry();const verts=new Float32Array([-0.55,0,0,0,.18,0,.55,0,0]);wing.setAttribute('position',new THREE.BufferAttribute(verts,3));wing.computeVertexNormals();
+  const bird=new THREE.Mesh(wing,birdMat);bird.position.set((i-3)*1.15,Math.abs(i-3)*.22,Math.abs(i-3)*.75);flock.add(bird);
+ }
+ birdFlocks.push(flock);
+}
+
+
+// Walkable garden paths: stone paving, low curbs and small connecting crossings.
+const pathStone=mat(0xb0a68f),pathEdge=mat(0x77786c);
+function pavingStrip(x,z,length,width,axis='z'){
+ const g=new THREE.Group();g.position.set(x,.015,z);scene.add(g);
+ const count=Math.ceil(length/1.45);
+ for(let i=0;i<count;i++){
+  const slab=box(g,0,0,(i-(count-1)/2)*1.45,width,.12,1.28,pathStone);
+  slab.position.x=axis==='x'?(i-(count-1)/2)*1.45:0;
+  slab.position.z=axis==='x'?0:(i-(count-1)/2)*1.45;
+ }
+ if(axis==='z'){box(g,-width/2-.12,.08,0,.18,.18,length,pathEdge);box(g,width/2+.12,.08,0,.18,.18,length,pathEdge)}
+ else{box(g,0,.08,-width/2-.12,length,.18,.18,pathEdge);box(g,0,.08,width/2+.12,length,.18,.18,pathEdge)}
+ return g
+}
+pavingStrip(-1.5,20,26,3.2,'z');
+pavingStrip(1.5,-5,28,2.8,'z');
+pavingStrip(7,-8,26,3.0,'x');
+pavingStrip(-18,-25,25,2.7,'z');
+pavingStrip(-24,-43,13,3.0,'z');
+// A small covered waterside landing with timber posts.
+const landing=new THREE.Group();landing.position.set(19,0,-8);scene.add(landing);
+box(landing,0,.25,0,12,.45,6,M.wood);
+for(const x of [-5,5])for(const z of [-2.2,2.2])cyl(landing,x,1.5,z,.13,.16,2.5,M.red,10);
+box(landing,0,2.8,0,11,.2,5,M.red2);roof(landing,0,3.0,0,12,6,M.roof);
+
+// Stone paths and stepping stones leading from corridor toward lake.
+const pathMat=mat(0xaaa28f);for(let i=0;i<22;i++){const z=18-i*2.5;const p=box(scene,-.5,.0,z,2.3,.12,1.8,pathMat);p.rotation.y=.08*Math.sin(i)}
+// Bridge approach steps
+for(let i=0;i<7;i++){box(scene,7,.18+i*.16,-7-i*.72,8-i*.35,.28,.85,M.stone)}
+
+
+// Subtle concentric water ripples near the shoreline; opacity pulses with the sun.
+const rippleGroups=[];
+for(let i=0;i<9;i++){
+ const rg=new THREE.Group();rg.position.set(-5+i*5,.085,-13-(i%3)*7);scene.add(rg);
+ for(let k=0;k<3;k++){
+  const ring=addMesh(rg,new THREE.TorusGeometry(.35+k*.28,.012,5,48),new THREE.MeshBasicMaterial({color:0xb6d3d8,transparent:true,opacity:.18,depthWrite:false}));
+  ring.rotation.x=Math.PI/2;rippleGroups.push({mesh:ring,phase:i*.8+k});
+ }
+}
+
+
+// Fine pale shoreline accents suggest reflected light and shallow water at the edge.
+const shoreGlintMat=new THREE.MeshBasicMaterial({color:0xb6d0ca,transparent:true,opacity:.28,depthWrite:false});
+for(let i=0;i<16;i++){
+ const x=-28+i*5.2,z=-9-Math.sin(i*.42)*2.4;
+ const glint=addMesh(scene,new THREE.TorusGeometry(1.0,.018,5,32,Math.PI*.72),shoreGlintMat,x,.09,z);
+ glint.rotation.x=Math.PI/2;glint.scale.set(1.2,.55,1);
+}
+
+// Lake-edge scholar rocks and lotus clusters for a richer foreground.
+const rockMat=mat(0x77796e,.94),lotusMat=mat(0x39734e,.55);
+for(let i=0;i<32;i++){
+ const x=-12+Math.random()*42,z=-8-Math.random()*43;
+ const rock=addMesh(scene,new THREE.DodecahedronGeometry(.45+Math.random()*.8,0),rockMat,x,.25,z);
+ rock.scale.set(.8,1.2,.72);
+}
+for(let i=0;i<48;i++){
+ const x=-12+Math.random()*45,z=-8-Math.random()*45;
+ const leaf=addMesh(scene,new THREE.CircleGeometry(.35+Math.random()*.35,12),lotusMat,x,.16,z);
+ leaf.rotation.x=-Math.PI/2;leaf.rotation.z=Math.random()*Math.PI;
+ const stem=cyl(scene,x,.28,z,.025,.035,.28,mat(0x315d3e),6);
+}
+
+// Lanterns
+const nightLights=[];for(let i=0;i<11;i++){const l=new THREE.Group();l.position.set(-8,2.4,16-i*3.2);scene.add(l);addMesh(l,new THREE.SphereGeometry(.19,12,12),new THREE.MeshBasicMaterial({color:0xffbd69}));const pl=new THREE.PointLight(0xffa34c,0,7);l.add(pl);nightLights.push(pl)}
+// Landmark markers with distinct icons and camera fly-to positions.
+const landmarks=[
+ {p:[9,5,-29],title:'湖心亭 · 临水听风',text:'亭台点缀于湖山之间。站在这里，可以观察水面、岛屿、长廊与远山形成的空间层次。',cam:[9,4,-18]},
+ {p:[12,4,-16],title:'十七孔桥 · 金光穿洞',text:'桥身以连续券洞形成节奏。傍晚低角度光线会让桥孔与湖面形成富有层次的剪影。',cam:[32,3,-10]},
+ {p:[-6,4,0],title:'长廊 · 一步一景',text:'长廊以连续柱列组织游览动线，借由开敞的侧面把山水景色切分成一幅幅流动的框景。',cam:[-2,2,12]},
+ {p:[-26,20,-68],title:'万寿山 · 佛香阁远眺',text:'万寿山是园林的视觉制高点。山体、建筑、湖面和桥梁在这里形成主次分明的整体构图。',cam:[-7,5,-44]},
+ {p:[-18,3,-39],title:'西堤 · 山水借景',text:'湖岸与树木构成自然边界，远处山体与亭台相互借景，形成园林的深远空间。',cam:[-2,3,-25]},
+ {p:[-38,5,-54],title:'排云殿建筑群 · 层台叠院',text:'这里以多层台地、院落、廊庑和殿宇构成一组程序化的宫殿建筑群，用来体验由山脚向上递进的空间层次。模型为艺术化示意，并非测绘复原。',cam:[-22,8,-48]},
+ {p:[-24,3,-42.8],title:'殿内空间 · 穿越门庭',text:'这里展示宫殿内部的柱列、格扇、供案与灯光层次。按 E 可以进入室内，再按 E 返回园林。',cam:[-24,3,-39]}
+];
+
+// Floating bilingual signboards for the palace precinct and principal buildings.
+function makeSign(textValue,x,y,z){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(19,29,29,.82)';ctx.fillRect(0,0,512,128);
+ ctx.strokeStyle='#d7bd83';ctx.lineWidth=4;ctx.strokeRect(5,5,502,118);
+ ctx.fillStyle='#f2dfb8';ctx.font='bold 38px serif';ctx.textAlign='center';ctx.fillText(textValue,256,78);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sprite.position.set(x,y,z);sprite.scale.set(8,2,1);scene.add(sprite);return sprite;
+}
+makeSign('排云殿建筑群',-38,9,-54);
+makeSign('佛香阁',-26,19,-68);
+makeSign('十七孔桥',12,5,-16);
+
+const hotspots=[];for(const item of landmarks){const g=new THREE.Group();g.position.set(...item.p);scene.add(g);const core=addMesh(g,new THREE.SphereGeometry(.19,16,16),new THREE.MeshBasicMaterial({color:0xffd58b}));const ring=addMesh(g,new THREE.TorusGeometry(.4,.025,8,32),new THREE.MeshBasicMaterial({color:0xffd58b,transparent:true,opacity:.85}));hotspots.push({obj:g,...item})}
+// Weather particle field
+const particleCount=1300,particleGeo=new THREE.BufferGeometry(),particlePos=new Float32Array(particleCount*3),particleVel=new Float32Array(particleCount);
+for(let i=0;i<particleCount;i++){particlePos[i*3]=(Math.random()-.5)*150;particlePos[i*3+1]=Math.random()*55;particlePos[i*3+2]=(Math.random()-.5)*150;particleVel[i]=.7+Math.random()*1.7}
+particleGeo.setAttribute('position',new THREE.BufferAttribute(particlePos,3));const particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0xffffff,size:.13,transparent:true,opacity:0,depthWrite:false}));scene.add(particles);
+
+// Seasonal ground dressing: snow cover and subtle blossom / autumn leaf drift.
+const snowCover=new THREE.Group();scene.add(snowCover);
+for(let i=0;i<95;i++){
+ const x=(Math.random()-.5)*135,z=(Math.random()-.5)*125;
+ const patch=addMesh(snowCover,new THREE.CircleGeometry(.8+Math.random()*2.2,10),new THREE.MeshBasicMaterial({color:0xe8eeee,transparent:true,opacity:.58,depthWrite:false}),x,-.255,z);
+ patch.rotation.x=-Math.PI/2;
+}
+const seasonalCount=260,seasonalGeo=new THREE.BufferGeometry(),seasonalPos=new Float32Array(seasonalCount*3);
+for(let i=0;i<seasonalCount;i++){seasonalPos[i*3]=(Math.random()-.5)*100;seasonalPos[i*3+1]=Math.random()*24+2;seasonalPos[i*3+2]=(Math.random()-.5)*90}
+seasonalGeo.setAttribute('position',new THREE.BufferAttribute(seasonalPos,3));
+const seasonalParticles=new THREE.Points(seasonalGeo,new THREE.PointsMaterial({color:0xffd5df,size:.11,transparent:true,opacity:0,depthWrite:false}));
+scene.add(seasonalParticles);
+
+const palettes={spring:{ground:0x61764f,water:0x4a7e88,fog:0xa8c3c2,leaves:[0x7b9d5a,0x91a95d]},summer:{ground:0x526b49,water:0x315d70,fog:0x91aeb8,leaves:[0x31583e,0x476c42]},autumn:{ground:0x806749,water:0x496a70,fog:0xb8a58f,leaves:[0xa66b36,0xc18a45]},winter:{ground:0xb5c0bd,water:0x607b88,fog:0xb9cbd0,leaves:[0x77847a,0x9ba49b]}};
+let season='summer',weather='clear',hour=17.5;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1700)}
+function setSeason(s){season=s;const p=palettes[s];M.soil.color.setHex(p.ground);M.grass.color.setHex(p.ground);M.water.color.setHex(p.water);leafMeshes.forEach((o,i)=>o.material.color.setHex(p.leaves[i%2]));scene.fog.color.setHex(p.fog);scene.background.setHex(p.fog);snowCover.visible=s==='winter';seasonalParticles.material.opacity=s==='spring'||s==='autumn'?.72:0;seasonalParticles.material.color.setHex(s==='spring'?0xffc5d7:0xc77c38);document.querySelectorAll('#seasons button').forEach(b=>b.classList.toggle('active',b.dataset.season===s));toast(({spring:'春意渐醒 · 花木新生',summer:'盛夏入画 · 浓荫映湖',autumn:'层林尽染 · 金风拂水',winter:'雪落昆明湖 · 山园静谧'})[s])}
+function setWeather(w){weather=w;particles.material.opacity=w==='clear'?0:w==='mist'?.12:w==='rain'?.62:.9;particles.material.size=w==='rain'?.075:w==='snow'?.18:.12;particles.material.color.setHex(w==='mist'?0xd9e4e5:0xffffff);scene.fog.density=w==='mist'?.019:.0068;document.querySelectorAll('#weather button').forEach(b=>b.classList.toggle('active',b.dataset.weather===w));toast(({clear:'天气 · 晴',mist:'天气 · 湖面薄雾',rain:'天气 · 细雨',snow:'天气 · 飞雪'})[w])}
+function setTime(v){hour=+v;const hh=Math.floor(hour),mm=Math.round((hour-hh)*60);document.getElementById('timeLabel').textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');const daylight=Math.max(.06,Math.sin(Math.PI*(hour-5)/17));sun.intensity=.16+daylight*3.25;hemi.intensity=.38+daylight*1.45;sun.color.setHSL(.105+.035*(1-daylight),.5,.66);sun.position.set(-48+hour*2.1,18+daylight*72,35);const night=hour<6.4||hour>19.2;nightLights.forEach(l=>l.intensity=night?2.3:0);lanternLights.forEach(l=>l.intensity=night?1.1:0);renderer.toneMappingExposure=.74+daylight*.47;if(weather!=='mist')scene.fog.density=.0068+(1-daylight)*.003}
+document.getElementById('time').addEventListener('input',e=>setTime(e.target.value));
+document.querySelectorAll('#seasons button').forEach(b=>b.onclick=()=>setSeason(b.dataset.season));document.querySelectorAll('#weather button').forEach(b=>b.onclick=()=>setWeather(b.dataset.weather));
+document.getElementById('infoClose').onclick=()=>document.getElementById('info').style.display='none';
+function showLandmark(h){document.getElementById('infoTitle').textContent=h.title;document.getElementById('infoText').textContent=h.text;document.getElementById('info').style.display='block'}
+let walking=false,locked=false,yaw=0,pitch=0,thirdPerson=false,thirdPersonDistance=6.5;const playerPos=new THREE.Vector3(-1.5,2.25,24);const keys={};
+const avatar=new THREE.Group();avatar.position.set(playerPos.x,0,playerPos.z);scene.add(avatar);
+const avatarBody=addMesh(avatar,new THREE.CapsuleGeometry(.34,.78,4,8),mat(0x314a58),0,1.0,0);avatarBody.castShadow=true;
+const avatarHead=addMesh(avatar,new THREE.SphereGeometry(.24,12,10),mat(0xc9a77d),0,1.72,0);
+const avatarRobe=addMesh(avatar,new THREE.CylinderGeometry(.25,.43,.7,10),mat(0x873e2b),0,.62,0);avatarRobe.castShadow=true;
+avatar.visible=false;
+const velocity=new THREE.Vector3(),forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3();
+function enterWalk(){walking=true;if(!('ontouchstart' in window))renderer.domElement.requestPointerLock?.();toast(('ontouchstart' in window)?'触屏漫游已开启 · 左侧移动，滑动调整视角':'漫游模式已开启 · WASD 探索')}
+document.getElementById('walk').onclick=enterWalk;document.getElementById('enter').onclick=()=>{document.getElementById('start').style.display='none';enterWalk()};
+document.getElementById('viewMode').onclick=()=>{thirdPerson=!thirdPerson;avatar.visible=thirdPerson;document.getElementById('viewMode').textContent=thirdPerson?'第一人称':'第三人称';if(thirdPerson){playerPos.copy(camera.position);avatar.position.set(playerPos.x,0,playerPos.z);toast('第三人称观景模式')}else{camera.position.copy(playerPos);camera.position.y=2.0;toast('第一人称漫游模式')}};
+document.getElementById('photoMode').onclick=()=>{document.body.classList.toggle('photo-mode');toast(document.body.classList.contains('photo-mode')?'摄影模式：界面已隐藏':'已退出摄影模式')};
+
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0021;pitch-=e.movementY*.0017;pitch=THREE.MathUtils.clamp(pitch,-1.18,1.18);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')walking=false;if(e.code==='KeyN'&&routeActive){routeIndex=(routeIndex+1)%routeOrder.length;renderRouteHud();flyTo(landmarks[routeOrder[routeIndex]]);}if(e.code==='KeyH'){insideBuilding=false;interiorGroup.visible=false;camera.position.set(-1.5,2.25,24);playerPos.set(-1.5,2.25,24);yaw=0;pitch=0;camera.rotation.set(0,0,0);toast('已回到主观景点')}});document.addEventListener('keyup',e=>keys[e.code]=false);
+
+function toggleInterior(){
+ if(!walking){toast('请先进入漫游模式');return}
+ if(!insideBuilding){
+  if(playerPos.distanceTo(interiorPortal.outside)<5.2){
+   insideBuilding=true;interiorGroup.visible=true;camera.position.copy(interiorPortal.inside);playerPos.copy(interiorPortal.inside);avatar.position.set(playerPos.x,0,playerPos.z);avatar.visible=thirdPerson;if(thirdPerson)camera.position.set(playerPos.x,4.8,playerPos.z+6.5);document.getElementById('interactPrompt').style.display='none';toast('已进入殿内 · 按 E 返回园林');
+  }else toast('靠近宫殿入口后按 E 进入');
+ }else{
+  insideBuilding=false;interiorGroup.visible=false;camera.position.copy(interiorPortal.exit);playerPos.copy(interiorPortal.exit);avatar.position.set(playerPos.x,0,playerPos.z);if(thirdPerson)camera.position.set(playerPos.x,4.8,playerPos.z+6.5);document.getElementById('interactPrompt').style.display='none';toast('已返回园林');
+ }
+}
+
+
+// Mobile camera gestures: one finger looks around; two fingers adjust third-person distance.
+const activeTouches=new Map();
+let lastLookX=0,lastLookY=0,pinchStart=0,pinchDistanceStart=6.5;
+const touchDistance=()=>{const pts=[...activeTouches.values()];if(pts.length<2)return 0;return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)};
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||!walking)return;
+ activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activeTouches.size===1){lastLookX=e.clientX;lastLookY=e.clientY}
+ if(activeTouches.size===2){pinchStart=touchDistance();pinchDistanceStart=thirdPersonDistance}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='touch'||!activeTouches.has(e.pointerId)||!walking)return;
+ activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activeTouches.size>=2){
+  const d=touchDistance();
+  if(thirdPerson&&pinchStart>0)thirdPersonDistance=THREE.MathUtils.clamp(pinchDistanceStart-(d-pinchStart)*.018,3.5,12);
+ }else{
+  const dx=e.clientX-lastLookX,dy=e.clientY-lastLookY;
+  lastLookX=e.clientX;lastLookY=e.clientY;
+  yaw-=dx*.0042;pitch-=dy*.0034;
+  pitch=THREE.MathUtils.clamp(pitch,-1.18,1.18);
+  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ }
+});
+const endTouch=e=>{activeTouches.delete(e.pointerId);if(activeTouches.size<2)pinchStart=0};
+renderer.domElement.addEventListener('pointerup',endTouch);
+renderer.domElement.addEventListener('pointercancel',endTouch);
+document.getElementById('mobileInteract').addEventListener('click',toggleInterior);
+document.getElementById('mobileRun').addEventListener('pointerdown',e=>{e.preventDefault();keys.ShiftLeft=true});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>document.getElementById('mobileRun').addEventListener(ev,()=>keys.ShiftLeft=false));
+document.getElementById('mobileHome').addEventListener('click',()=>document.getElementById('home').click());
+
+document.getElementById('mobileView').addEventListener('click',()=>document.getElementById('viewMode').click());
+document.getElementById('mobileFullscreen').addEventListener('click',async()=>{
+ const root=document.documentElement;
+ try{
+  if(!document.fullscreenElement&&root.requestFullscreen)await root.requestFullscreen();
+  else if(document.fullscreenElement)await document.exitFullscreen();
+  if(screen.orientation?.lock&&matchMedia('(max-width: 700px)').matches)await screen.orientation.lock('landscape').catch(()=>{});
+  document.body.classList.toggle('immersive',!!document.fullscreenElement);
+  toast(document.fullscreenElement?'已进入沉浸全屏':'已退出全屏');
+ }catch(err){toast('当前浏览器不支持网页全屏，请使用横屏体验');}
+});
+document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('immersive',!!document.fullscreenElement));
+
+
+document.addEventListener('keydown',e=>{if(e.code==='KeyE'&&!e.repeat)toggleInterior()});
+
+document.getElementById('home').onclick=()=>{insideBuilding=false;interiorGroup.visible=false;hallDoorLeaves.forEach(d=>d.hinge.rotation.y=0);document.getElementById('interactPrompt').style.display='none';camera.position.set(-1.5,2.25,24);playerPos.set(-1.5,2.25,24);avatar.position.set(playerPos.x,0,playerPos.z);avatar.visible=thirdPerson;yaw=0;pitch=0;camera.rotation.set(0,0,0);flyTarget=null;toast('已返回长廊观景点')};
+document.getElementById('map').onclick=()=>{
+ const panel=document.getElementById('tour');panel.style.display=panel.style.display==='block'?'none':'block';
+};
+document.getElementById('tourItems').innerHTML=landmarks.map((h,i)=>`<button data-landmark="${i}">${String(i+1).padStart(2,'0')}　${h.title}</button>`).join('');
+document.querySelectorAll('#tourItems button').forEach(b=>b.onclick=()=>{const h=landmarks[Number(b.dataset.landmark)];flyTo(h);document.getElementById('tour').style.display='none';});
+
+document.getElementById('overviewBtn').onclick=()=>{document.getElementById('overview').style.display='block';};
+document.getElementById('closeOverview').onclick=()=>{document.getElementById('overview').style.display='none';};
+document.querySelectorAll('#overview [data-map]').forEach(el=>{
+ const go=()=>{const h=landmarks[Number(el.dataset.map)];if(h)flyTo(h);document.getElementById('overview').style.display='none';};
+ el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});
+});
+
+
+const routeOrder=[2,4,6,3,0,1];
+let routeActive=false,routeIndex=0;
+function renderRouteHud(){
+ const names=routeOrder.map((id,i)=>`<div class="route-step ${i===routeIndex?'active':''}">${String(i+1).padStart(2,'0')}　${landmarks[id].title}</div>`).join('');
+ document.getElementById('routeSteps').innerHTML=names;
+}
+document.getElementById('startRoute').onclick=()=>{
+ routeActive=true;routeIndex=0;document.getElementById('tour').style.display='none';document.getElementById('routeHud').style.display='block';renderRouteHud();flyTo(landmarks[routeOrder[0]]);toast('园林推荐路线开始');
+};
+document.getElementById('stopRoute').onclick=()=>{
+ routeActive=false;document.getElementById('routeHud').style.display='none';toast('已结束推荐路线');
+};
+
+document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);keys[k]=true});['pointerup','pointerleave','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();renderer.domElement.addEventListener('click',e=>{if(locked)return;mouse.x=e.clientX/innerWidth*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(hotspots.map(h=>h.obj),true);if(hits.length){let o=hits[0].object;while(o.parent&&!hotspots.some(h=>h.obj===o))o=o.parent;const h=hotspots.find(h=>h.obj===o);if(h)showLandmark(h)}});
+let flyTarget=null;function flyTo(h){flyTarget={pos:new THREE.Vector3(...h.cam),look:new THREE.Vector3(...h.p),time:0};walking=false;document.exitPointerLock?.();showLandmark(h)}
+// Double-click a hotspot for guided fly-to; single click opens detail.
+renderer.domElement.addEventListener('dblclick',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(hotspots.map(h=>h.obj),true);if(hits.length){let o=hits[0].object;while(o.parent&&!hotspots.some(h=>h.obj===o))o=o.parent;const h=hotspots.find(h=>h.obj===o);if(h)flyTo(h)}});
+let prev=performance.now(),frameNo=0;function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.035);prev=now;frameNo++;
+ if(walking){camera.getWorldDirection(forward);forward.y=0;forward.normalize();right.crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();move.set(0,0,0);if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);if(move.lengthSq()){const speed=keys.ShiftLeft?11:5.8;const candidate=playerPos.clone().addScaledVector(move.normalize(),dt*speed);candidate.x=THREE.MathUtils.clamp(candidate.x,-95,95);candidate.z=THREE.MathUtils.clamp(candidate.z,-110,95);
+ // Keep the player on the garden paths rather than allowing unbounded wandering through distant terrain.
+ const hillDist=Math.hypot((candidate.x+26)/35,(candidate.z+68)/24);
+ const nearHall=candidate.distanceTo(interiorPortal.outside)<4.2||insideBuilding;
+ if(hillDist<.72&&!nearHall){toast('前方山体不可穿越');}
+ else if(insideBuilding){
+  candidate.x=THREE.MathUtils.clamp(candidate.x,-29.0,-19.0);
+  candidate.z=THREE.MathUtils.clamp(candidate.z,-52.0,-45.2);
+  playerPos.copy(candidate);
+ }else playerPos.copy(candidate);
+ }avatar.position.set(playerPos.x,0,playerPos.z);if(thirdPerson){const back=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));const desired=playerPos.clone().addScaledVector(back,thirdPersonDistance);desired.y=THREE.MathUtils.clamp(2.8+thirdPersonDistance*.31,3.2,7.2);camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(playerPos.x,1.2,playerPos.z)}else{camera.position.set(playerPos.x,2.0,playerPos.z)}
+ const nearDoor=!insideBuilding&&playerPos.distanceTo(interiorPortal.outside)<5.2;document.getElementById('interactPrompt').style.display=nearDoor?'block':'none';
+}
+ hallDoorLeaves.forEach(d=>{const target=insideBuilding?d.side*1.08:0;d.hinge.rotation.y=THREE.MathUtils.lerp(d.hinge.rotation.y,target,1-Math.exp(-dt*5));});
+ if(flyTarget){flyTarget.time+=dt;avatar.visible=false;camera.position.lerp(flyTarget.pos,1-Math.exp(-dt*1.5));const look=new THREE.Vector3().subVectors(flyTarget.look,camera.position).normalize();const targetYaw=Math.atan2(-look.x,-look.z);yaw=THREE.MathUtils.lerp(yaw,targetYaw,dt*1.6);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=THREE.MathUtils.lerp(camera.rotation.x,Math.asin(look.y),dt*1.6);if(flyTarget.time>4)flyTarget=null}
+ // Animate lake vertex waves and normals.
+ const arr=waterGeo.attributes.position.array;for(let i=0;i<arr.length/3;i++){const x=lakeBase[i*3],z=lakeBase[i*3+2];arr[i*3+1]=Math.sin(x*.12+now*.0007)*.075+Math.cos(z*.16+now*.0009)*.045+Math.sin((x+z)*.055+now*.00042)*.035}waterGeo.attributes.position.needsUpdate=true;if(frameNo%3===0)waterGeo.computeVertexNormals();
+ // Slow-moving cloud banks and distant birds add depth to the sky.
+ cloudGroups.forEach((c,i)=>{c.position.x+=dt*(.22+i*.012);if(c.position.x>125)c.position.x=-125});
+ birdFlocks.forEach((f,i)=>{f.position.x+=dt*(1.2+i*.25);f.position.y+=Math.sin(now*.001+i)*.002;if(f.position.x>115)f.position.x=-115});
+ for(let i=0;i<seasonalCount;i++){const j=i*3;seasonalPos[j+1]-=dt*(season==='spring'?.8:1.3);seasonalPos[j]+=.25*Math.sin(now*.0005+i)*dt;if(seasonalPos[j+1]<0){seasonalPos[j+1]=25;seasonalPos[j]=(Math.random()-.5)*100;seasonalPos[j+2]=(Math.random()-.5)*90}}
+ seasonalGeo.attributes.position.needsUpdate=true;
+ // Weather motion.
+ for(let i=0;i<particleCount;i++){const j=i*3;if(weather==='rain'){particlePos[j+1]-=dt*22*particleVel[i];if(particlePos[j+1]<0){particlePos[j+1]=48;particlePos[j]=(Math.random()-.5)*150}}else if(weather==='snow'){particlePos[j+1]-=dt*1.8*particleVel[i];particlePos[j]+=(Math.sin(now*.0007+i)*.006);if(particlePos[j+1]<0){particlePos[j+1]=48;particlePos[j+2]=(Math.random()-.5)*150}}else if(weather==='mist'){particlePos[j+1]=10+Math.sin(now*.0002+i)*2.5;particlePos[j]+=.002*Math.sin(now*.0001+i)}}particleGeo.attributes.position.needsUpdate=true;
+ hotspots.forEach((h,i)=>{h.obj.children[1].rotation.z=now*.0005+i;h.obj.children[0].scale.setScalar(1+Math.sin(now*.003+i)*.12)});
+ rippleGroups.forEach((r,i)=>{const phase=(now*.00055+r.phase)%1;r.mesh.scale.setScalar(.75+phase*1.8);r.mesh.material.opacity=(1-phase)*.22});
+
+ if(frameNo%180===0){lake.visible=false;lakeEnvCamera.update(renderer,scene);lake.visible=true;}renderer.render(scene,camera)}
+setSeason('summer');setWeather('clear');setTime(17.5);requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width: 700px)').matches?1.25:1.7));renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
